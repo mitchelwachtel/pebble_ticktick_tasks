@@ -1,0 +1,20 @@
+{
+  "name": "ticktick-lists",
+  "author": "me",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "@rebble/clay": "^1.1.0"
+  },
+  "pebble": {
+    "displayName": "TickTick Lists",
+    "uuid": "236fecf5-f171-4a67-9082-a287b37a7cf0",
+    "sdkVersion": "3",
+    "enableMultiJS": true,
+    "targetPlatforms": ["aplite", "basalt", "chalk", "diorite", "emery", "flint", "gabbro"],
+    "watchapp": { "watchface": false },
+    "capabilities": ["configurable"],
+    "messageKeys": ["Type", "Gen", "Index", "Count", "Text", "Token", "DefaultList"],
+    "resources": { "media": [] }
+  }
+}
