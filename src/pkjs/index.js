@@ -6,8 +6,8 @@ var API = 'https://api.ticktick.com/open/v1';
 var MAX_ROWS = 60;
 
 // Keep in step with the enums in src/c/main.c
-var BEGIN_TASKS = 1, BEGIN_LISTS = 2, ITEM = 3, END = 4, STATUS = 5, DONE_OK = 6, DONE_FAIL = 7, ADDED = 8, ADD_FAIL = 9;
-var SHOW_LIST = 10, GET_LISTS = 11, COMPLETE = 12, REFRESH = 13, ADD = 14;
+var BEGIN_TASKS = 1, BEGIN_LISTS = 2, ITEM = 3, END = 4, STATUS = 5, DONE_OK = 6, DONE_FAIL = 7, ADDED = 8, ADD_FAIL = 9, DEFAULT_SET = 10;
+var SHOW_LIST = 10, GET_LISTS = 11, COMPLETE = 12, REFRESH = 13, ADD = 14, SET_DEFAULT = 15;
 
 var gen = 0;
 var lists = { gen: 0, rows: [] };
@@ -145,7 +145,9 @@ function showDefault() {
   var wanted = setting('defaultList', 'Shopping');
   fetchLists(function (found) {
     if (mine !== request.tasks) return;
-    var match = found.filter(function (l) { return norm(l.name) === norm(wanted); })[0] ||
+    var savedId = setting('defaultId', '');   // set from the watch
+    var match = found.filter(function (l) { return l.id === savedId; })[0] ||
+                found.filter(function (l) { return norm(l.name) === norm(wanted); })[0] ||
                 found.filter(function (l) { return norm(l.name).indexOf(norm(wanted)) >= 0; })[0];
     if (match) showList(match);
     else status('No list named ' + wanted + '. Hold Select to pick one');
@@ -197,6 +199,15 @@ function add(taskGen, text) {
   }, fail, payload);
 }
 
+function setDefault(listGen, index) {
+  var list = listGen === lists.gen && lists.rows[index];
+  if (!list) return;
+  localStorage.setItem('defaultList', list.name);
+  localStorage.setItem('defaultId', list.id);
+  clay.setSettings('DefaultList', list.name);   // so the settings page shows it too
+  send({ Type: DEFAULT_SET, Text: cut(list.name, 30) }, 'done');
+}
+
 // ---- events ----
 Pebble.addEventListener('ready', showDefault);
 
@@ -206,6 +217,7 @@ Pebble.addEventListener('appmessage', function (e) {
   else if (m.Type === SHOW_LIST && m.Gen === lists.gen && lists.rows[m.Index]) showList(lists.rows[m.Index]);
   else if (m.Type === COMPLETE) complete(m.Gen, m.Index);
   else if (m.Type === ADD) add(m.Gen, m.Text);
+  else if (m.Type === SET_DEFAULT) setDefault(m.Gen, m.Index);
   else reload();
 });
 
@@ -222,6 +234,8 @@ Pebble.addEventListener('webviewclosed', function (e) {
     return String((v && v.value !== undefined ? v.value : v) || '').trim();
   };
   localStorage.setItem('token', read('Token'));
+  // A different name typed in settings replaces the choice made on the watch
+  if (read('DefaultList') !== setting('defaultList', 'Shopping')) localStorage.setItem('defaultId', '');
   localStorage.setItem('defaultList', read('DefaultList'));
   current = null;
   showDefault();

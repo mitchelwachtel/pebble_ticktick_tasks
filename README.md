@@ -1,6 +1,7 @@
 # TickTick Lists for Pebble
 
 Up/Down scrolls. Select checks off the highlighted task. Hold Select to switch lists.
+In the list picker, hold Select to make the highlighted list the one that opens first.
 Hold Up and speak to add a task to the current list (not on the original Pebble or Pebble Steel, which have no microphone).
 On an empty list or error message, Select reloads.
 

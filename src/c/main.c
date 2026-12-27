@@ -4,8 +4,8 @@
 #define TEXT_LEN 64
 
 // Keep in step with the constants in src/pkjs/index.js
-enum { BEGIN_TASKS = 1, BEGIN_LISTS, ITEM, END, STATUS, DONE_OK, DONE_FAIL, ADDED, ADD_FAIL };
-enum { SHOW_LIST = 10, GET_LISTS, COMPLETE, REFRESH, ADD };
+enum { BEGIN_TASKS = 1, BEGIN_LISTS, ITEM, END, STATUS, DONE_OK, DONE_FAIL, ADDED, ADD_FAIL, DEFAULT_SET };
+enum { SHOW_LIST = 10, GET_LISTS, COMPLETE, REFRESH, ADD, SET_DEFAULT };
 
 typedef struct {
   char text[TEXT_LEN];
@@ -26,6 +26,7 @@ typedef struct {
 static List s_tasks, s_lists;
 static AppTimer *s_timeout;
 static const char *s_notice;  // temporary header text
+static char s_lists_notice[48];  // same, for the list picker
 #ifdef PBL_MICROPHONE
 static DictationSession *s_dictation;
 static int32_t s_dictation_gen;  // list that was showing when dictation began
@@ -100,6 +101,8 @@ static void draw_header(GContext *ctx, const Layer *cell, uint16_t section, void
   char header[64];
   if (list == &s_tasks && s_notice) {
     snprintf(header, sizeof(header), "%s", s_notice);
+  } else if (list == &s_lists && s_lists_notice[0]) {
+    snprintf(header, sizeof(header), "%s", s_lists_notice);
   } else if (list->total > MAX_ROWS) {
     snprintf(header, sizeof(header), "%s (+%d more)", list->title, list->total - MAX_ROWS);
   } else {
@@ -156,6 +159,7 @@ static void task_select(MenuLayer *menu, MenuIndex *index, void *context) {
 }
 
 static void task_long_select(MenuLayer *menu, MenuIndex *index, void *context) {
+  s_lists_notice[0] = '\0';
   set_status(&s_lists, "Loading...");
   window_stack_push(s_lists.window, true);
   if (!send_message(GET_LISTS, 0, 0)) set_status(&s_lists, "Phone busy. Go back and try again");
@@ -250,6 +254,11 @@ static void insert_at_top(const char *text, int index) {
   }
 }
 
+static void list_long_select(MenuLayer *menu, MenuIndex *index, void *context) {
+  if (!s_lists.count) return;
+  if (!send_message(SET_DEFAULT, s_lists.gen, s_lists.rows[index->row].index)) vibes_double_pulse();
+}
+
 // ---- messages from the phone ----
 static void remove_row(int at) {
   memmove(&s_tasks.rows[at], &s_tasks.rows[at + 1], (s_tasks.count - at - 1) * sizeof(Row));
@@ -327,6 +336,11 @@ static void received(DictionaryIterator *in, void *context) {
       vibes_double_pulse();
       reload(&s_tasks);
       break;
+    case DEFAULT_SET:
+      snprintf(s_lists_notice, sizeof(s_lists_notice), "Default: %.30s", text);
+      vibes_short_pulse();
+      reload(&s_lists);
+      break;
     case DONE_OK:
     case DONE_FAIL:
       if (gen != s_tasks.gen) break;
@@ -361,6 +375,10 @@ static void send_failed(DictionaryIterator *out, AppMessageResult reason, void *
     s_notice = "Not added. Try again";
     vibes_double_pulse();
     reload(&s_tasks);
+  } else if (type->value->int32 == SET_DEFAULT) {
+    copy(s_lists_notice, "Not saved. Try again", sizeof(s_lists_notice));
+    vibes_double_pulse();
+    reload(&s_lists);
   } else if (type->value->int32 == GET_LISTS) {
     set_status(&s_lists, "Phone not connected");
   } else {
@@ -381,6 +399,7 @@ static void window_load(Window *window) {
     .get_cell_height = cell_height,
     .draw_row = draw_row,
     .select_click = list_select,
+    .select_long_click = list == &s_lists ? list_long_select : NULL,
   });
 #ifdef PBL_COLOR
   menu_layer_set_highlight_colors(list->menu, GColorCobaltBlue, GColorWhite);
